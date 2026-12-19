@@ -1,0 +1,41 @@
+{
+  "name": "qa-backend-api-contract-sql-framework",
+  "version": "1.0.0",
+  "description": "Backend QA Automation Framework: REST API, OpenAPI 3.0 Contract Validation, Direct PostgreSQL SQL Integrity Checks, Idempotency, RBAC & Postman/Newman in Docker + GitHub Actions.",
+  "private": true,
+  "scripts": {
+    "app:up": "docker compose up -d --build --wait",
+    "app:down": "docker compose down -v",
+    "test": "vitest run",
+    "test:contracts": "vitest run tests/contract",
+    "test:sql": "vitest run tests/sql",
+    "test:security": "vitest run tests/security",
+    "test:postman": "newman run postman/orders-api.postman_collection.json -e postman/local.postman_environment.json --reporters cli,htmlextra,junit --reporter-htmlextra-export reports/postman-report.html --reporter-htmlextra-darkTheme --reporter-junit-export test-results/newman-junit.xml",
+    "report:build": "node scripts/generate-backend-report.mjs test-results reports",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.14.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "@types/express": "^5.0.1",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.11.11",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "dotenv": "^16.5.0",
+    "eslint": "^9.25.0",
+    "newman": "^6.2.1",
+    "newman-reporter-htmlextra": "^1.23.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0",
+    "vitest": "^3.1.2",
+    "yaml": "^2.7.1"
+  }
+}

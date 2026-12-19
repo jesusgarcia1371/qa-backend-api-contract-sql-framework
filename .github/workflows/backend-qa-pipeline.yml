@@ -1,0 +1,105 @@
+name: Backend QA Pipeline (OpenAPI + PostgreSQL + Newman)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: backend-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  static-analysis:
+    name: Typecheck & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type check
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+  backend-verification:
+    name: OpenAPI Contracts, PostgreSQL SQL, RBAC & Postman/Newman
+    needs: static-analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start PostgreSQL 16 & Orders API via Docker Compose
+        run: docker compose up -d --build --wait
+
+      - name: Run Vitest Backend Suites (OpenAPI Contracts, SQL Transactions, RBAC & SQLi)
+        run: npm test
+
+      - name: Run Postman Collection via Newman (Dark HTML Extra Report)
+        run: npm run test:postman
+
+      - name: Build unified HTML QA dashboard & GitHub Step Summary
+        if: always()
+        run: npm run report:build
+
+      - name: Upload unified Backend + Postman HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-qa-reports
+          path: |
+            reports/
+            test-results/
+          retention-days: 14
+
+      - name: Setup GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      - name: Upload dashboard to GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: reports/
+
+      - name: Deploy live report to GitHub Pages
+        id: deployment
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/deploy-pages@v4
+
+      - name: Tear down Docker stack
+        if: always()
+        run: docker compose down -v
