@@ -49,11 +49,9 @@ describe('PostgreSQL Relational Integrity, Transactions & Idempotency', () => {
     });
     expect(orderRes.status).toBe(201);
 
-    // Direct PostgreSQL verification: inventory deducted accurately
     expect(await DbVerifier.getProductStock(p1.id)).toBe(8);
     expect(await DbVerifier.getProductStock(p2.id)).toBe(5);
 
-    // Direct SQL JOIN + SUM verification: order total matches sum of line items
     const integrity = await DbVerifier.getOrderIntegritySummary(orderRes.body.id);
     expect(integrity.status).toBe('CONFIRMED');
     expect(integrity.line_item_count).toBe(2);
@@ -72,7 +70,7 @@ describe('PostgreSQL Relational Integrity, Transactions & Idempotency', () => {
       body: {
         items: [
           { product_id: abundantItem.id, quantity: 5 },
-          { product_id: scarceItem.id, quantity: 2 }, // exceeds stock (1)
+          { product_id: scarceItem.id, quantity: 2 },
         ],
       },
     });
@@ -80,7 +78,6 @@ describe('PostgreSQL Relational Integrity, Transactions & Idempotency', () => {
     expect(failedOrder.status).toBe(409);
     expect(failedOrder.body.code).toBe('INSUFFICIENT_STOCK');
 
-    // Rollback assertion: first item's stock MUST remain untouched at 20
     expect(await DbVerifier.getProductStock(abundantItem.id)).toBe(20);
     expect(await DbVerifier.getProductStock(scarceItem.id)).toBe(1);
     expect(await DbVerifier.countOrdersForUser(customer.user.id)).toBe(0);
@@ -106,7 +103,6 @@ describe('PostgreSQL Relational Integrity, Transactions & Idempotency', () => {
     expect(cancelled.body.status).toBe('CANCELLED');
     expect(await DbVerifier.getProductStock(product.id)).toBe(12);
 
-    // Second cancel attempt must fail with 409 and NOT over-restore stock to 16
     const secondCancel = await apiRequest<{ code: string }>(
       `/api/orders/${created.body.id}/cancel`,
       { method: 'PATCH', token: customer.token }
@@ -138,7 +134,6 @@ describe('PostgreSQL Relational Integrity, Transactions & Idempotency', () => {
     expect(retry.status).toBe(200);
     expect(retry.body.id).toBe(first.body.id);
 
-    // PostgreSQL must contain exactly 1 order row and stock = 7 (not 4!)
     expect(await DbVerifier.countOrdersByIdempotencyKey(idempotencyKey)).toBe(1);
     expect(await DbVerifier.getProductStock(product.id)).toBe(7);
   });

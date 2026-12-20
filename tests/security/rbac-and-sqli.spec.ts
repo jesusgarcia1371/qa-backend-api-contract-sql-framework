@@ -67,20 +67,17 @@ describe('Backend Security, RBAC, IDOR Isolation & SQL Injection Resistance', ()
     });
     expect(order.status).toBe(201);
 
-    // Attacker cannot read victim's order
     const readAttempt = await apiRequest(`/api/orders/${order.body.id}`, {
       token: attacker.token,
     });
     expect(readAttempt.status).toBe(403);
 
-    // Attacker cannot cancel victim's order
     const cancelAttempt = await apiRequest(`/api/orders/${order.body.id}/cancel`, {
       method: 'PATCH',
       token: attacker.token,
     });
     expect(cancelAttempt.status).toBe(403);
 
-    // Admin retains legitimate operational visibility
     const adminRead = await apiRequest(`/api/orders/${order.body.id}`, {
       token: admin.token,
     });
